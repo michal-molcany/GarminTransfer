@@ -1,0 +1,167 @@
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garmin_transfer/l10n/strings.dart';
+import 'package:garmin_transfer/models/training_item.dart';
+import 'package:garmin_transfer/services/credential_store.dart';
+import 'package:garmin_transfer/services/garmin_connect_client.dart';
+import 'package:garmin_transfer/services/oauth1_signer.dart';
+import 'package:garmin_transfer/services/zip_file_helper.dart';
+import 'package:garmin_transfer/state/app_state.dart';
+
+void main() {
+  group('OAuth1Signer', () {
+    test('deterministic with fixed nonce/timestamp and contains signature', () {
+      String header() => OAuth1Signer.authorizationHeader(
+        'GET',
+        'https://connectapi.garmin.com/oauth-service/oauth/preauthorized?ticket=abc&login-url=https%3A%2F%2Fx%2Fy',
+        'consumer-key',
+        'consumer-secret',
+        null,
+        null,
+        nonce: 'abc123',
+        timestamp: '1700000000',
+      );
+      final h1 = header();
+      expect(h1, header());
+      expect(h1, startsWith('OAuth '));
+      expect(h1, contains('oauth_consumer_key="consumer-key"'));
+      expect(h1, contains('oauth_nonce="abc123"'));
+      expect(h1, contains('oauth_signature='));
+    });
+  });
+
+  group('GarminConnectClient.ensureEstimatedDuration', () {
+    test('keeps a valid duration', () {
+      final node = <String, dynamic>{
+        'estimatedDurationInSecs': 600,
+        'workoutSegments': [],
+      };
+      GarminConnectClient.ensureEstimatedDuration(node);
+      expect(node['estimatedDurationInSecs'], 600);
+    });
+
+    test('derives duration from timed steps and repeats when null', () {
+      final node = <String, dynamic>{
+        'estimatedDurationInSecs': null,
+        'workoutSegments': [
+          {
+            'workoutSteps': [
+              {
+                'type': 'Repeat',
+                'numberOfIterations': 3,
+                'workoutSteps': [
+                  {
+                    'endCondition': {'conditionTypeKey': 'time'},
+                    'endConditionValue': 60,
+                  },
+                  {
+                    'endCondition': {'conditionTypeKey': 'lap.button'},
+                    'endConditionValue': 0,
+                  },
+                ],
+              },
+              {
+                'endCondition': {'conditionTypeKey': 'time'},
+                'endConditionValue': 120,
+              },
+            ],
+          },
+        ],
+      };
+      GarminConnectClient.ensureEstimatedDuration(node);
+      // 3 * 60 + 120 = 300
+      expect(node['estimatedDurationInSecs'], 300);
+    });
+
+    test('falls back to 0 for rep-based workout', () {
+      final node = <String, dynamic>{
+        'estimatedDurationInSecs': null,
+        'workoutSegments': [
+          {
+            'workoutSteps': [
+              {
+                'endCondition': {'conditionTypeKey': 'rep'},
+                'endConditionValue': 10,
+              },
+            ],
+          },
+        ],
+      };
+      GarminConnectClient.ensureEstimatedDuration(node);
+      expect(node['estimatedDurationInSecs'], 0);
+    });
+  });
+
+  group('ZipFileHelper', () {
+    test('extracts FIT from zip and passes raw FIT through', () {
+      final fitBytes = Uint8List.fromList([1, 2, 3, 4, 5]);
+      final archive = Archive()
+        ..addFile(ArchiveFile('activity.fit', fitBytes.length, fitBytes));
+      final zipBytes = Uint8List.fromList(ZipEncoder().encode(archive));
+      expect(ZipFileHelper.extractFit(zipBytes), fitBytes);
+      expect(ZipFileHelper.extractFit(fitBytes), fitBytes);
+    });
+  });
+
+  group('localization parity', () {
+    test('cs and sk contain every en key', () {
+      final en = kStrings['en']!.keys.toSet();
+      expect(kStrings['cs']!.keys.toSet(), containsAll(en));
+      expect(kStrings['sk']!.keys.toSet(), containsAll(en));
+    });
+  });
+
+  group('merge pair selection rules', () {
+    late AppState state;
+    late TrainingItem a, b, c;
+
+    setUp(() {
+      state = AppState(CredentialStore(const FlutterSecureStorage()));
+      a = TrainingItem(id: 'a', kind: TrainingKind.activity, name: 'A');
+      b = TrainingItem(id: 'b', kind: TrainingKind.activity, name: 'B');
+      c = TrainingItem(id: 'c', kind: TrainingKind.activity, name: 'C');
+      state.items.addAll([a, b, c]);
+    });
+
+    test(
+      'primary and donor are distinct slots; same item cannot fill both',
+      () {
+        state.setPairPrimary(a);
+        state.setPairDonor(b);
+        expect(state.pairPrimary, a);
+        expect(state.pairDonor, b);
+        expect(state.pairComplete, isTrue);
+
+        // Marking A as donor replaces it out of the primary slot.
+        state.setPairDonor(a);
+        expect(state.pairPrimary, isNull);
+        expect(state.pairDonor, a);
+      },
+    );
+
+    test(
+      'in pair mode normal selection is locked (only the pair transfers)',
+      () {
+        state.setPairPrimary(a);
+        state.setPairDonor(b);
+        state.toggleSelected(c, true);
+        expect(c.isSelected, isFalse);
+        state.selectAll(true);
+        expect(state.items.every((i) => !i.isSelected), isTrue);
+
+        state.clearPair();
+        state.selectAll(true);
+        expect(state.items.every((i) => i.isSelected), isTrue);
+      },
+    );
+
+    test('workouts cannot be pair members', () {
+      final w = TrainingItem(id: 'w', kind: TrainingKind.workout, name: 'W');
+      state.setPairPrimary(w);
+      expect(state.pairPrimary, isNull);
+    });
+  });
+}

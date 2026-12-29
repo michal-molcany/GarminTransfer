@@ -1,0 +1,34 @@
+name: Build desktop apps
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: macos
+            command: flutter build macos --debug
+            artifact: build/macos/Build/Products/Debug/GarminTransfer.app
+          - os: windows-latest
+            platform: windows
+            command: flutter build windows --release
+            artifact: build/windows/x64/runner/Release
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test
+      - run: ${{ matrix.command }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GarminTransfer-${{ matrix.platform }}
+          path: ${{ matrix.artifact }}
