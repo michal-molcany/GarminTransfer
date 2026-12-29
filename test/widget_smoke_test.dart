@@ -30,24 +30,23 @@ void main() {
       addTearDown(tester.view.reset);
 
       final state = AppState(CredentialStore(const FlutterSecureStorage()));
-      state.items.addAll([
-        TrainingItem(
-          id: '1',
-          kind: TrainingKind.activity,
-          name: 'Morning Run',
-          type: 'running',
-          source: ItemSource.disk,
-          localPath: '/tmp/morning-run.fit',
-        ),
-        TrainingItem(
-          id: '2',
-          kind: TrainingKind.activity,
-          name: 'Evening Ride',
-          type: 'cycling',
-          source: ItemSource.disk,
-          localPath: '/tmp/evening-ride.fit',
-        ),
-      ]);
+      final itemA = TrainingItem(
+        id: '1',
+        kind: TrainingKind.activity,
+        name: 'ROUVY - Cool Down - Obergesteln to Fiesch',
+        type: 'virtual_ride',
+        source: ItemSource.disk,
+        localPath: '/tmp/morning-run.fit',
+      );
+      final itemB = TrainingItem(
+        id: '2',
+        kind: TrainingKind.activity,
+        name: 'ROUVY - Obergesteln to Fiesch | Switzerland',
+        type: 'virtual_ride',
+        source: ItemSource.disk,
+        localPath: '/tmp/evening-ride.fit',
+      );
+      state.items.addAll([itemA, itemB]);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -72,7 +71,14 @@ void main() {
       await tester.pump();
 
       expect(find.text('Activities & Merge'), findsWidgets);
-      expect(find.text('Morning Run'), findsOneWidget);
+      expect(find.textContaining('ROUVY - Cool Down'), findsOneWidget);
+
+      // Regression: selecting a merge pair must not overflow the chip column
+      // into the activity name (full "Primary"/"HR donor" labels did).
+      state.setPairPrimary(itemA);
+      state.setPairDonor(itemB);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
       expect(find.text('Heart-rate merge pair'), findsWidgets);
       expect(tester.takeException(), isNull);
       // Flush the pending relayout scheduled by the late font load.

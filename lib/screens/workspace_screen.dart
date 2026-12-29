@@ -485,7 +485,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             child: Text(s.strings.get('HeaderTransfer'), style: style),
           ),
           SizedBox(
-            width: 150,
+            width: 132,
             child: Text(s.strings.get('MergePairTitle'), style: style),
           ),
           Expanded(child: Text(s.strings.get('HeaderName'), style: style)),
@@ -545,16 +545,25 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               ),
             ),
             SizedBox(
-              width: 150,
+              width: 132,
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Short, fixed labels (P / HR): a selected chip is shown by
+                  // its filled background. Full words ("Primary", "HR donor")
+                  // overflowed this column into the activity name.
                   Tooltip(
                     message: s.strings.get('UseAsPrimaryTooltip'),
                     child: ActionChip(
                       avatar: const Icon(Icons.flag_outlined, size: 14),
-                      label: Text(
-                        isPrimary ? s.strings.get('PrimaryBadge') : 'P',
-                        style: const TextStyle(fontSize: 11),
+                      label: const Text('P', style: TextStyle(fontSize: 11)),
+                      backgroundColor: isPrimary
+                          ? scheme.primaryContainer
+                          : null,
+                      side: BorderSide(
+                        color: isPrimary
+                            ? scheme.primary
+                            : scheme.outlineVariant,
                       ),
                       onPressed: s.busy || item.kind != TrainingKind.activity
                           ? null
@@ -562,6 +571,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                 ? s.clearPair()
                                 : s.setPairPrimary(item),
                       visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -569,15 +579,19 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     message: s.strings.get('UseAsDonorTooltip'),
                     child: ActionChip(
                       avatar: const Icon(Icons.favorite_border, size: 14),
-                      label: Text(
-                        isDonor ? s.strings.get('HrDonorBadge') : 'HR',
-                        style: const TextStyle(fontSize: 11),
+                      label: const Text('HR', style: TextStyle(fontSize: 11)),
+                      backgroundColor: isDonor ? const Color(0xFFFFE4E6) : null,
+                      side: BorderSide(
+                        color: isDonor
+                            ? const Color(0xFFE11D48)
+                            : scheme.outlineVariant,
                       ),
                       onPressed: s.busy || item.kind != TrainingKind.activity
                           ? null
                           : () =>
                                 isDonor ? s.clearPair() : s.setPairDonor(item),
                       visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
                     ),
                   ),
                 ],
