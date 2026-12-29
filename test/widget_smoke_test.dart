@@ -19,7 +19,9 @@ void main() {
       if (fontFile.existsSync()) {
         await tester.runAsync(() async {
           final loader = FontLoader('Roboto')
-            ..addFont(Future.value(ByteData.sublistView(fontFile.readAsBytesSync())));
+            ..addFont(
+              Future.value(ByteData.sublistView(fontFile.readAsBytesSync())),
+            );
           await loader.load();
         });
       }
@@ -34,12 +36,16 @@ void main() {
           kind: TrainingKind.activity,
           name: 'Morning Run',
           type: 'running',
+          source: ItemSource.disk,
+          localPath: '/tmp/morning-run.fit',
         ),
         TrainingItem(
           id: '2',
           kind: TrainingKind.activity,
           name: 'Evening Ride',
           type: 'cycling',
+          source: ItemSource.disk,
+          localPath: '/tmp/evening-ride.fit',
         ),
       ]);
 
@@ -53,6 +59,14 @@ void main() {
 
       expect(find.text('Sender (source account)'), findsOneWidget);
       expect(find.text('Receiver (destination account)'), findsOneWidget);
+
+      // Regression: tapping the "Connect login" segment must switch the
+      // donor form from Personal API key to email/password fields.
+      await tester.tap(find.text('Connect login'));
+      await tester.pump();
+      expect(find.text('Connect email'), findsOneWidget);
+      expect(find.text('Connect password'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Continue with local files only'));
       await tester.pump();

@@ -158,6 +158,16 @@ void main() {
       },
     );
 
+    test('donor mode toggle works in both directions (Connect login bug)', () {
+      expect(state.usePersonalKey, isTrue);
+      state.usePersonalKey = false; // tap "Connect login" segment
+      expect(state.useConnectLogin, isTrue);
+      expect(state.settings.sender.mode, 'ConnectLogin');
+      state.usePersonalKey = true; // tap "Personal API key" segment
+      expect(state.usePersonalKey, isTrue);
+      expect(state.settings.sender.mode, 'PersonalApiKey');
+    });
+
     test('workouts cannot be pair members', () {
       final w = TrainingItem(id: 'w', kind: TrainingKind.workout, name: 'W');
       state.setPairPrimary(w);

@@ -68,8 +68,12 @@ class AppState extends ChangeNotifier {
 
   bool get usePersonalKey => settings.sender.mode != 'ConnectLogin';
   set usePersonalKey(bool v) {
-    if (v && settings.sender.mode != 'PersonalApiKey') {
-      settings.sender.mode = 'PersonalApiKey';
+    // v == false means "Connect login": the mode must change in both
+    // directions (guarding with `if (v && …)` here made the Connect-login
+    // segment a no-op).
+    final targetMode = v ? 'PersonalApiKey' : 'ConnectLogin';
+    if (settings.sender.mode != targetMode) {
+      settings.sender.mode = targetMode;
       _invalidateDonor();
       notifyListeners();
     }
