@@ -499,7 +499,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             child: Text(s.strings.get('HeaderDate'), style: style),
           ),
           SizedBox(
-            width: 90,
+            width: 104,
             child: Text(s.strings.get('HeaderDuration'), style: style),
           ),
           SizedBox(
@@ -637,10 +637,23 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               child: Text(item.dateLabel, style: const TextStyle(fontSize: 12)),
             ),
             SizedBox(
-              width: 90,
-              child: Text(
-                '${item.durationLabel}  ${item.distanceLabel}',
-                style: const TextStyle(fontSize: 12),
+              width: 104,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.durationLabel,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  Text(
+                    item.distanceLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
             SizedBox(

@@ -35,6 +35,8 @@ void main() {
         kind: TrainingKind.activity,
         name: 'ROUVY - Cool Down - Obergesteln to Fiesch',
         type: 'virtual_ride',
+        durationSeconds: 71,
+        distanceMeters: 450,
         source: ItemSource.disk,
         localPath: '/tmp/morning-run.fit',
       );
@@ -43,6 +45,8 @@ void main() {
         kind: TrainingKind.activity,
         name: 'ROUVY - Obergesteln to Fiesch | Switzerland',
         type: 'virtual_ride',
+        durationSeconds: 1953,
+        distanceMeters: 20000,
         source: ItemSource.disk,
         localPath: '/tmp/evening-ride.fit',
       );
