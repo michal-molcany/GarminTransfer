@@ -472,40 +472,39 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   }
 
   Widget _headerRow(BuildContext context) {
-    TextStyle style = const TextStyle(
-      fontWeight: FontWeight.w700,
-      fontSize: 12,
+    // Every header label is single-line with ellipsis, and the pair column
+    // uses the short "Pair/Dvojice/Dvojica" label: the long
+    // "Heart-rate merge pair" text warped into the neighbouring columns
+    // in all languages.
+    const style = TextStyle(fontWeight: FontWeight.w700, fontSize: 12);
+    Widget cell(String key, double width) => SizedBox(
+      width: width,
+      child: Text(
+        s.strings.get(key),
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
-          SizedBox(
-            width: 40,
-            child: Text(s.strings.get('HeaderTransfer'), style: style),
+          cell('HeaderTransfer', 56),
+          cell('HeaderPair', 132),
+          Expanded(
+            child: Text(
+              s.strings.get('HeaderName'),
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-          SizedBox(
-            width: 132,
-            child: Text(s.strings.get('MergePairTitle'), style: style),
-          ),
-          Expanded(child: Text(s.strings.get('HeaderName'), style: style)),
           const SizedBox(width: 8),
-          SizedBox(
-            width: 90,
-            child: Text(s.strings.get('HeaderKind'), style: style),
-          ),
-          SizedBox(
-            width: 120,
-            child: Text(s.strings.get('HeaderDate'), style: style),
-          ),
-          SizedBox(
-            width: 104,
-            child: Text(s.strings.get('HeaderDuration'), style: style),
-          ),
-          SizedBox(
-            width: 110,
-            child: Text(s.strings.get('HeaderStatus'), style: style),
-          ),
+          cell('HeaderKind', 90),
+          cell('HeaderDate', 120),
+          cell('HeaderDuration', 104),
+          cell('HeaderStatus', 110),
         ],
       ),
     );
@@ -536,7 +535,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         child: Row(
           children: [
             SizedBox(
-              width: 40,
+              width: 56,
               child: Checkbox(
                 value: item.isSelected,
                 onChanged: s.busy || locked
@@ -630,11 +629,21 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             const SizedBox(width: 8),
             SizedBox(
               width: 90,
-              child: Text(kindLabel, style: const TextStyle(fontSize: 12)),
+              child: Text(
+                kindLabel,
+                style: const TextStyle(fontSize: 12),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             SizedBox(
               width: 120,
-              child: Text(item.dateLabel, style: const TextStyle(fontSize: 12)),
+              child: Text(
+                item.dateLabel,
+                style: const TextStyle(fontSize: 12),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             SizedBox(
               width: 104,
@@ -645,6 +654,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   Text(
                     item.durationLabel,
                     style: const TextStyle(fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     item.distanceLabel,
@@ -652,6 +663,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       fontSize: 11,
                       color: scheme.onSurfaceVariant,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
@@ -660,6 +673,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               width: 110,
               child: Text(
                 _statusLabel(item.status),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: statusColor,
                   fontSize: 12,

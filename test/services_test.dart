@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -10,6 +11,7 @@ import 'package:garmin_transfer/services/garmin_connect_client.dart';
 import 'package:garmin_transfer/services/oauth1_signer.dart';
 import 'package:garmin_transfer/services/zip_file_helper.dart';
 import 'package:garmin_transfer/state/app_state.dart';
+import 'package:garmin_transfer/version.dart';
 
 void main() {
   group('OAuth1Signer', () {
@@ -103,6 +105,26 @@ void main() {
       final zipBytes = Uint8List.fromList(ZipEncoder().encode(archive));
       expect(ZipFileHelper.extractFit(zipBytes), fitBytes);
       expect(ZipFileHelper.extractFit(fitBytes), fitBytes);
+    });
+  });
+
+  group('version', () {
+    test('kAppVersion matches pubspec.yaml version', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final match = RegExp(
+        r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+',
+        multiLine: true,
+      ).firstMatch(pubspec);
+      expect(
+        match,
+        isNotNull,
+        reason: 'pubspec.yaml must have version: X.Y.Z+build',
+      );
+      expect(
+        kAppVersion,
+        match!.group(1),
+        reason: 'Bump pubspec.yaml and lib/version.dart together after every change',
+      );
     });
   });
 

@@ -9,6 +9,7 @@ import 'services/credential_store.dart';
 import 'services/fit_donor_cache.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'version.dart';
 import 'widgets/log_panel.dart';
 
 Future<void> main() async {
@@ -108,6 +109,15 @@ class _AppShellState extends State<AppShell> {
                   fontWeight: FontWeight.w700,
                   fontSize: 17,
                 ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'v$kAppVersion',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ],
