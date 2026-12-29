@@ -145,20 +145,26 @@ class AppState extends ChangeNotifier {
     settings.language = strings.language;
   }
 
-  Future<void> _save() async {
+  /// Returns true when secrets really are in OS secure storage.
+  Future<bool> _save() async {
     _syncSettingsFromFields();
     try {
-      await _store.save(settings);
+      return await _store.save(settings);
     } catch (_) {
       // Settings persistence is best-effort.
+      return false;
     }
   }
 
   Future<void> saveSettingsManually() async {
-    await _save();
+    final secure = await _save();
     addLog(
       strings.get(
-        settings.saveCredentials ? 'SettingsSavedSecure' : 'SettingsSavedPlain',
+        !settings.saveCredentials
+            ? 'SettingsSavedPlain'
+            : secure
+            ? 'SettingsSavedSecure'
+            : 'SettingsSavedFallback',
       ),
     );
   }

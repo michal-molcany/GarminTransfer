@@ -69,9 +69,22 @@ void main() {
       // donor form from Personal API key to email/password fields.
       await tester.tap(find.text('Connect login'));
       await tester.pump();
-      expect(find.text('Connect email'), findsOneWidget);
-      expect(find.text('Connect password'), findsOneWidget);
+      // Labels are plain "Email"/"Password" (no "Connect" prefix).
+      expect(find.widgetWithText(TextField, 'Email'), findsWidgets);
+      expect(find.widgetWithText(TextField, 'Password'), findsWidgets);
       expect(tester.takeException(), isNull);
+
+      // Regression: Tab from donor Email must go to donor Password
+      // (widget order), not to the receiver Email on the same row
+      // (screen-position order).
+      await tester.tap(find.widgetWithText(TextField, 'Email').first);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final passwordElement = tester.element(
+        find.widgetWithText(TextField, 'Password').first,
+      );
+      expect(Focus.of(passwordElement).hasFocus, isTrue);
 
       await tester.tap(find.text('Continue with local files only'));
       await tester.pump();

@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garmin_transfer/l10n/strings.dart';
+import 'package:garmin_transfer/models/app_settings.dart';
 import 'package:garmin_transfer/models/training_item.dart';
 import 'package:garmin_transfer/services/credential_store.dart';
 import 'package:garmin_transfer/services/garmin_connect_client.dart';
@@ -54,6 +55,44 @@ class _FakeGarminHttp extends GarminHttp {
       ),
     );
   }
+}
+
+class _MemorySecureStorage extends FlutterSecureStorage {
+  final Map<String, String> values = {};
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => values[key] = value ?? '';
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => values[key];
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => values.remove(key);
 }
 
 void main() {
@@ -206,6 +245,86 @@ void main() {
         reason: 'Bump pubspec.yaml and lib/version.dart together after every change',
       );
     });
+  });
+
+  group('CredentialStore prefills after save', () {
+    late Directory tmpDir;
+    setUp(() async {
+      tmpDir = await Directory.systemTemp.createTemp('gt_cred_test');
+    });
+    tearDown(() async {
+      if (tmpDir.existsSync()) tmpDir.deleteSync(recursive: true);
+    });
+
+    AppSettings settingsWithCreds() {
+      final s = AppSettings();
+      s.sender.mode = 'ConnectLogin';
+      s.sender.email = 'a@b.c';
+      s.sender.password = 'secret-pw';
+      s.receiver.email = 'r@b.c';
+      s.receiver.password = 'recv-pw';
+      s.saveCredentials = true;
+      return s;
+    }
+
+    test('broken secure storage: save reports false but load still prefills via fallback', () async {
+      final store = CredentialStore(
+        ThrowingSecureStorage(),
+        supportDir: () async => tmpDir,
+      );
+      final ok = await store.save(settingsWithCreds());
+      expect(ok, isFalse);
+
+      final reloaded = await CredentialStore(
+        ThrowingSecureStorage(),
+        supportDir: () async => tmpDir,
+      ).load();
+      expect(reloaded.sender.email, 'a@b.c');
+      expect(reloaded.sender.password, 'secret-pw');
+      expect(reloaded.receiver.email, 'r@b.c');
+      expect(reloaded.sender.mode, 'ConnectLogin');
+    });
+
+    test('working secure storage: save reports true and secrets stay out of the file', () async {
+      final secure = _MemorySecureStorage();
+      final store = CredentialStore(secure, supportDir: () async => tmpDir);
+      final ok = await store.save(settingsWithCreds());
+      expect(ok, isTrue);
+      expect(secure.values['sender.email'], 'a@b.c');
+
+      final fileText = File('${tmpDir.path}/GarminTransfer/settings.json')
+          .readAsStringSync();
+      expect(fileText, isNot(contains('secret-pw')));
+
+      final reloaded = await CredentialStore(
+        secure,
+        supportDir: () async => tmpDir,
+      ).load();
+      expect(reloaded.sender.email, 'a@b.c');
+      expect(reloaded.sender.password, 'secret-pw');
+    });
+
+    test(
+      'OAuth session tokens survive via fallback when secure storage is broken',
+      () async {
+        final store = CredentialStore(
+          ThrowingSecureStorage(),
+          supportDir: () async => tmpDir,
+        );
+        await store.saveOAuth1('donor', (
+          token: 'tok',
+          secret: 'sec',
+          mfaToken: 'mfa',
+        ));
+        final loaded = await CredentialStore(
+          ThrowingSecureStorage(),
+          supportDir: () async => tmpDir,
+        ).loadOAuth1('donor');
+        expect(loaded?.token, 'tok');
+        expect(loaded?.secret, 'sec');
+        expect(loaded?.mfaToken, 'mfa');
+      },
+    );
   });
 
   group('localization parity', () {

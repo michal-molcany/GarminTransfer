@@ -139,36 +139,43 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final donorCard = _accountCard(
-                title: s.strings.get('SenderGroup'),
-                icon: Icons.upload_outlined,
-                child: _donorBody(),
-              );
-              final receiverCard = _accountCard(
-                title: s.strings.get('ReceiverGroup'),
-                icon: Icons.download_outlined,
-                child: _receiverBody(),
-              );
-              if (constraints.maxWidth < 860) {
-                return Column(
+          // Widget-order traversal: Tab moves donor email -> donor password
+          // -> connect button -> receiver email -> ... The default
+          // reading-order policy sorts by on-screen position, which
+          // interleaved the two side-by-side cards row by row.
+          FocusTraversalGroup(
+            policy: WidgetOrderTraversalPolicy(),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final donorCard = _accountCard(
+                  title: s.strings.get('SenderGroup'),
+                  icon: Icons.upload_outlined,
+                  child: _donorBody(),
+                );
+                final receiverCard = _accountCard(
+                  title: s.strings.get('ReceiverGroup'),
+                  icon: Icons.download_outlined,
+                  child: _receiverBody(),
+                );
+                if (constraints.maxWidth < 860) {
+                  return Column(
+                    children: [
+                      donorCard,
+                      const SizedBox(height: 16),
+                      receiverCard,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    donorCard,
-                    const SizedBox(height: 16),
-                    receiverCard,
+                    Expanded(child: donorCard),
+                    const SizedBox(width: 16),
+                    Expanded(child: receiverCard),
                   ],
                 );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: donorCard),
-                  const SizedBox(width: 16),
-                  Expanded(child: receiverCard),
-                ],
-              );
-            },
+              },
+            ),
           ),
           const SizedBox(height: 16),
           Card(
