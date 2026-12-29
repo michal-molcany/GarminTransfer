@@ -101,14 +101,59 @@ class CredentialStore {
     }
   }
 
-  Future<void> clearSecrets() async {
-    for (final key in [
-      _kSenderApiKey,
-      _kSenderEmail,
-      _kSenderPassword,
-      _kReceiverEmail,
-      _kReceiverPassword,
-    ]) {
+  static String _oauthKey(String side, String field) => '$side.oauth1.$field';
+
+  static const _oauthFields = ['token', 'secret', 'mfa'];
+
+  /// Loads persisted OAuth 1.0 session tokens for [side] ('donor'/'receiver'),
+  /// or null when no session was saved. Lets reconnects skip the SSO login
+  /// that Garmin rate-limits (HTTP 429).
+  Future<({String token, String secret, String? mfaToken})?> loadOAuth1(
+    String side,
+  ) async {
+    try {
+      final token = await _storage.read(key: _oauthKey(side, 'token'));
+      final secret = await _storage.read(key: _oauthKey(side, 'secret'));
+      if (token == null || token.isEmpty || secret == null || secret.isEmpty) {
+        return null;
+      }
+      final mfa = await _storage.read(key: _oauthKey(side, 'mfa'));
+      return (token: token, secret: secret, mfaToken: mfa);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Persists OAuth 1.0 session tokens for [side]; passing null clears them.
+  Future<void> saveOAuth1(
+    String side,
+    ({String token, String secret, String? mfaToken})? tokens,
+  ) async {
+    try {
+      if (tokens == null) {
+        for (final field in _oauthFields) {
+          await _storage.delete(key: _oauthKey(side, field));
+        }
+        return;
+      }
+      await _storage.write(key: _oauthKey(side, 'token'), value: tokens.token);
+      await _storage.write(
+        key: _oauthKey(side, 'secret'),
+        value: tokens.secret,
+      );
+      final mfa = tokens.mfaToken;
+      if (mfa != null && mfa.isNotEmpty) {
+        await _storage.write(key: _oauthKey(side, 'mfa'), value: mfa);
+      } else {
+        await _storage.delete(key: _oauthKey(side, 'mfa'));
+      }
+    } catch (_) {
+      // Secure storage unavailable: session simply will not be persisted.
+    }
+  }
+
+  Future<void> _deleteKeys(List<String> keys) async {
+    for (final key in keys) {
       try {
         await _storage.delete(key: key);
       } catch (_) {
@@ -117,17 +162,31 @@ class CredentialStore {
     }
   }
 
-  /// Clears only one side's secrets (logout).
+  Future<void> clearSecrets() async {
+    await _deleteKeys([
+      _kSenderApiKey,
+      _kSenderEmail,
+      _kSenderPassword,
+      _kReceiverEmail,
+      _kReceiverPassword,
+      for (final side in ['donor', 'receiver'])
+        for (final field in _oauthFields) _oauthKey(side, field),
+    ]);
+  }
+
+  /// Clears only one side's secrets (logout), including its OAuth session.
   Future<void> clearSideSecrets(bool senderSide) async {
-    final keys = senderSide
-        ? [_kSenderApiKey, _kSenderEmail, _kSenderPassword]
-        : [_kReceiverEmail, _kReceiverPassword];
-    for (final key in keys) {
-      try {
-        await _storage.delete(key: key);
-      } catch (_) {
-        // ignore
-      }
-    }
+    final side = senderSide ? 'donor' : 'receiver';
+    await _deleteKeys([
+      if (senderSide) ...[
+        _kSenderApiKey,
+        _kSenderEmail,
+        _kSenderPassword,
+      ] else ...[
+        _kReceiverEmail,
+        _kReceiverPassword,
+      ],
+      for (final field in _oauthFields) _oauthKey(side, field),
+    ]);
   }
 }

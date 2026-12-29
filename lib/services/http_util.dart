@@ -3,10 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 class HttpResult {
-  HttpResult(this.statusCode, this.bodyBytes, this.headers);
+  HttpResult(this.statusCode, this.bodyBytes);
   final int statusCode;
   final Uint8List bodyBytes;
-  final HttpHeaders headers;
   String get body => utf8.decode(bodyBytes, allowMalformed: true);
   bool get isSuccess => statusCode >= 200 && statusCode < 300;
 }
@@ -51,7 +50,7 @@ class GarminHttp {
     await for (final chunk in response) {
       builder.add(chunk);
     }
-    return HttpResult(response.statusCode, builder.toBytes(), response.headers);
+    return HttpResult(response.statusCode, builder.toBytes());
   }
 
   Future<HttpResult> get(Uri uri, {Map<String, String>? headers}) =>

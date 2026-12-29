@@ -216,6 +216,42 @@ class AppState extends ChangeNotifier {
 
   // ---------- accounts ----------
 
+  /// Connects a Garmin Connect account, preferring a persisted OAuth session
+  /// over a fresh SSO login: Garmin rate-limits full sign-ins aggressively
+  /// (HTTP 429 after only a few attempts from one IP), while resuming a
+  /// saved session only exchanges tokens. Falls back to a full login (and
+  /// persists the new session) when no valid saved session exists.
+  Future<GarminConnectClient> _connectGarmin(
+    String side,
+    String email,
+    String password,
+  ) async {
+    final displayName = strings.get('SenderConnect');
+    if (settings.saveCredentials) {
+      final saved = await _store.loadOAuth1(side);
+      if (saved != null) {
+        final restored = GarminConnectClient(displayName: displayName);
+        if (await restored.tryRestoreSession(
+          saved.token,
+          saved.secret,
+          saved.mfaToken,
+        )) {
+          addLog(strings.get('SessionRestored'));
+          return restored;
+        }
+        restored.close();
+        await _store.saveOAuth1(side, null); // stale/revoked: drop it
+      }
+    }
+    final client = GarminConnectClient(displayName: displayName);
+    await client.login(email, password, _promptMfa);
+    final tokens = client.sessionTokens;
+    if (settings.saveCredentials && tokens != null) {
+      await _store.saveOAuth1(side, tokens);
+    }
+    return client;
+  }
+
   Future<void> connectDonor() => _run(() async {
     addLog(strings.get('ConnectingSender'));
     ITrainingSource client;
@@ -224,9 +260,7 @@ class AppState extends ChangeNotifier {
       await c.connect(donorApiKey);
       client = c;
     } else {
-      final c = GarminConnectClient(displayName: strings.get('SenderConnect'));
-      await c.login(donorEmail, donorPassword, _promptMfa);
-      client = c;
+      client = await _connectGarmin('donor', donorEmail, donorPassword);
     }
     donor = client;
     addLog(
@@ -241,8 +275,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> connectReceiver() => _run(() async {
     addLog(strings.get('ConnectingReceiver'));
-    final c = GarminConnectClient(displayName: strings.get('SenderConnect'));
-    await c.login(receiverEmail, receiverPassword, _promptMfa);
+    final c = await _connectGarmin('receiver', receiverEmail, receiverPassword);
     receiver = c;
     final suffix = c.userName != null && c.userName!.isNotEmpty
         ? strings.f('ReceiverConnectedAs', [c.userName])
@@ -307,6 +340,15 @@ class AppState extends ChangeNotifier {
     donor = oldReceiver;
     receiver = oldDonor is GarminConnectClient ? oldDonor : null;
 
+    // Persisted OAuth sessions follow their accounts when roles swap.
+    final donorTokens = await _store.loadOAuth1('donor');
+    final receiverTokens = await _store.loadOAuth1('receiver');
+    await _store.saveOAuth1('donor', receiverTokens);
+    await _store.saveOAuth1(
+      'receiver',
+      oldMode == 'ConnectLogin' ? donorTokens : null,
+    );
+
     items.clear();
     pairPrimary = null;
     pairDonor = null;
@@ -368,9 +410,7 @@ class AppState extends ChangeNotifier {
       await c.connect(donorApiKey);
       donor = c;
     } else {
-      final c = GarminConnectClient(displayName: strings.get('SenderConnect'));
-      await c.login(donorEmail, donorPassword, _promptMfa);
-      donor = c;
+      donor = await _connectGarmin('donor', donorEmail, donorPassword);
     }
     addLog(strings.f('SenderConnected', [donor!.displayName]));
     await _save();
@@ -643,8 +683,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> connectReceiverInternal() async {
     addLog(strings.get('ConnectingReceiver'));
-    final c = GarminConnectClient(displayName: strings.get('SenderConnect'));
-    await c.login(receiverEmail, receiverPassword, _promptMfa);
+    final c = await _connectGarmin('receiver', receiverEmail, receiverPassword);
     receiver = c;
     addLog(
       strings.f('ReceiverConnected', [

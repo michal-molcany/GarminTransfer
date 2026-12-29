@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,10 +9,52 @@ import 'package:garmin_transfer/l10n/strings.dart';
 import 'package:garmin_transfer/models/training_item.dart';
 import 'package:garmin_transfer/services/credential_store.dart';
 import 'package:garmin_transfer/services/garmin_connect_client.dart';
+import 'package:garmin_transfer/services/http_util.dart';
 import 'package:garmin_transfer/services/oauth1_signer.dart';
 import 'package:garmin_transfer/services/zip_file_helper.dart';
 import 'package:garmin_transfer/state/app_state.dart';
 import 'package:garmin_transfer/version.dart';
+
+/// Fake HTTP layer: answers the OAuth token exchange and social profile,
+/// so session-restore tests never touch the real SSO endpoint.
+class _FakeGarminHttp extends GarminHttp {
+  _FakeGarminHttp(this.exchangeStatus);
+  final int exchangeStatus;
+  int ssoLoginHits = 0;
+
+  @override
+  Future<HttpResult> send(
+    String method,
+    Uri uri, {
+    Map<String, String>? headers,
+    List<int>? bodyBytes,
+    String? contentType,
+  }) async {
+    if (uri.toString().contains('/sso/') ||
+        uri.toString().contains('sign-in')) {
+      ssoLoginHits++;
+    }
+    if (uri.path.contains('/oauth-service/oauth/exchange')) {
+      final ok = exchangeStatus == 200;
+      return HttpResult(
+        exchangeStatus,
+        Uint8List.fromList(
+          utf8.encode(
+            ok
+                ? jsonEncode({'access_token': 'tok', 'expires_in': 3600})
+                : 'denied',
+          ),
+        ),
+      );
+    }
+    return HttpResult(
+      200,
+      Uint8List.fromList(
+        utf8.encode(jsonEncode({'userName': 'tester@example.com'})),
+      ),
+    );
+  }
+}
 
 void main() {
   group('OAuth1Signer', () {
@@ -33,6 +76,43 @@ void main() {
       expect(h1, contains('oauth_nonce="abc123"'));
       expect(h1, contains('oauth_signature='));
     });
+  });
+
+  group('GarminConnectClient session restore (avoids SSO login / 429)', () {
+    test('valid saved OAuth token restores session without SSO', () async {
+      final http = _FakeGarminHttp(200);
+      final client = GarminConnectClient(
+        http: http,
+        consumer: ('key', 'secret'),
+      );
+      final restored = await client.tryRestoreSession(
+        'saved-token',
+        'saved-secret',
+        'mfa123',
+      );
+      expect(restored, isTrue);
+      expect(client.userName, 'tester@example.com');
+      expect(client.sessionTokens?.token, 'saved-token');
+      expect(http.ssoLoginHits, 0);
+    });
+
+    test(
+      'rejected saved token reports failure so caller falls back to login',
+      () async {
+        final http = _FakeGarminHttp(401);
+        final client = GarminConnectClient(
+          http: http,
+          consumer: ('key', 'secret'),
+        );
+        final restored = await client.tryRestoreSession(
+          'stale',
+          'secret',
+          null,
+        );
+        expect(restored, isFalse);
+        expect(http.ssoLoginHits, 0);
+      },
+    );
   });
 
   group('GarminConnectClient.ensureEstimatedDuration', () {

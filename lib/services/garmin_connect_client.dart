@@ -22,9 +22,13 @@ class GarminException implements Exception {
 /// an official key are not available. The endpoints are the ones used by
 /// Garmin's own web/mobile clients; they are not part of the official API.
 class GarminConnectClient implements ITrainingSource, ITrainingSink {
-  GarminConnectClient({GarminHttp? http, String displayName = 'Garmin Connect'})
-    : _http = http ?? GarminHttp(),
-      _displayName = displayName;
+  GarminConnectClient({
+    GarminHttp? http,
+    String displayName = 'Garmin Connect',
+    (String, String)? consumer,
+  }) : _http = http ?? GarminHttp(),
+       _displayName = displayName,
+       _consumerCache = consumer;
 
   static const _clientId = 'GCM_ANDROID_DARK';
   static const _serviceUrl =
@@ -57,6 +61,37 @@ class GarminConnectClient implements ITrainingSource, ITrainingSink {
   String? get userName => _userName;
 
   void close() => _http.close();
+
+  /// Persistable OAuth 1.0 session tokens (null until a login/restore succeeded).
+  /// Restoring these avoids a fresh SSO login — Garmin rate-limits those
+  /// aggressively (HTTP 429) after only a few attempts from one IP.
+  ({String token, String secret, String? mfaToken})? get sessionTokens =>
+      _oauth1;
+
+  /// Tries to resume a previously persisted session without contacting SSO:
+  /// exchanges the OAuth 1.0 token for an access token and verifies it
+  /// against the social-profile endpoint. Returns false (caller should do a
+  /// full login) when the stored token is missing, expired or revoked.
+  Future<bool> tryRestoreSession(
+    String token,
+    String secret,
+    String? mfaToken,
+  ) async {
+    _oauth1 = (token: token, secret: secret, mfaToken: mfaToken);
+    try {
+      await _exchangeForAccessToken(withAudience: false);
+      final response = await _apiRequest(
+        'GET',
+        '/userprofile-service/socialProfile',
+      );
+      if (!response.isSuccess) return false;
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map) _userName = _getString(decoded, 'userName');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<void> login(String email, String password, MfaPrompt mfaPrompt) async {
     if (email.trim().isEmpty || password.isEmpty) {
