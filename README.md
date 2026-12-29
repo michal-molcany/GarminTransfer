@@ -48,6 +48,24 @@ flutter build macos --release
 flutter build windows --release   # on Windows
 ```
 
+### Windows installer (MSI)
+
+On Windows (Flutter + Visual Studio C++ workload):
+
+```powershell
+.\installer\build-installer.ps1
+```
+
+This runs `flutter build windows --release`, installs the WiX 6.0.2 .NET tool
+if needed, and produces `releases\GarminTrainingTransfer-<version>.msi` plus
+`GarminTrainingTransfer-latest.msi` (version from `pubspec.yaml`). The package
+(`installer/Package.wxs`) reuses the original app's `UpgradeCode`, so it
+upgrades the 1.x WPF installation in place, installs per-machine to
+Program Files, and creates Start Menu + Desktop shortcuts. Credentials are not
+migrated from the WPF app (different secure-storage location) — enter them
+once after upgrading. The `windows-installer` CI job builds the same MSI on
+every tag / manual workflow run and uploads it as a workflow artifact.
+
 GitHub Actions (`.github/workflows/build.yml`) builds an unsigned macOS app
 and a Windows release on every tag / manual run. For distribution, sign the
 macOS app with a Developer ID certificate (and add a
