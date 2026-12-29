@@ -50,3 +50,5 @@ app.*.map.json
 # Release artifacts (built locally)
 /releases/*.zip
 /releases/*.msi
+/releases/*.dmg
+/releases/*.pkg
