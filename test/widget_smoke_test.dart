@@ -25,7 +25,7 @@ void main() {
           await loader.load();
         });
       }
-      tester.view.physicalSize = const Size(1180, 820);
+      tester.view.physicalSize = const Size(1280, 880);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 

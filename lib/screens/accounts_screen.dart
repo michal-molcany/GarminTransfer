@@ -51,131 +51,170 @@ class _AccountsScreenState extends State<AccountsScreen> {
     super.dispose();
   }
 
+  Map<String, String>? _lastSynced;
+
   void _syncControllers() {
-    // Reflect state-side changes (swap, logout) in the text fields.
-    void sync(TextEditingController c, String v) {
-      if (c.text != v) c.text = v;
+    // Keep text fields and state in sync without fighting the user/OS:
+    // - if the state changed externally (swap, logout), push it to the field;
+    // - otherwise adopt the field's current text (typing or AutoFill from
+    //   the Passwords app may not go through onChanged) into the state.
+    _lastSynced ??= {
+      'apiKey': s.donorApiKey,
+      'donorEmail': s.donorEmail,
+      'donorPassword': s.donorPassword,
+      'receiverEmail': s.receiverEmail,
+      'receiverPassword': s.receiverPassword,
+    };
+    void sync(
+      TextEditingController c,
+      String key,
+      String stateValue,
+      void Function(String) setStateValue,
+    ) {
+      if (_lastSynced![key] != stateValue) {
+        if (c.text != stateValue) c.text = stateValue;
+        _lastSynced![key] = stateValue;
+      } else if (c.text != stateValue) {
+        setStateValue(c.text);
+        _lastSynced![key] = c.text;
+      }
     }
 
-    sync(_donorApiKey, s.donorApiKey);
-    sync(_donorEmail, s.donorEmail);
-    sync(_donorPassword, s.donorPassword);
-    sync(_receiverEmail, s.receiverEmail);
-    sync(_receiverPassword, s.receiverPassword);
+    sync(_donorApiKey, 'apiKey', s.donorApiKey, (v) => s.donorApiKey = v);
+    sync(_donorEmail, 'donorEmail', s.donorEmail, (v) => s.donorEmail = v);
+    sync(
+      _donorPassword,
+      'donorPassword',
+      s.donorPassword,
+      (v) => s.donorPassword = v,
+    );
+    sync(
+      _receiverEmail,
+      'receiverEmail',
+      s.receiverEmail,
+      (v) => s.receiverEmail = v,
+    );
+    sync(
+      _receiverPassword,
+      'receiverPassword',
+      s.receiverPassword,
+      (v) => s.receiverPassword = v,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     _syncControllers();
     final scheme = Theme.of(context).colorScheme;
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Row(
-          children: [
-            Icon(Icons.sync_alt, color: scheme.primary, size: 28),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+    // AutofillGroup + username/password hints let macOS offer credentials
+    // from the Passwords app (and the OS on other platforms) in the
+    // Connect login fields below.
+    return AutofillGroup(
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(
+            children: [
+              Icon(Icons.sync_alt, color: scheme.primary, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.strings.get('AppSubtitle'),
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: s.busy ? null : () => s.swapAccounts(),
+                icon: const Icon(Icons.swap_horiz, size: 18),
+                label: Text(s.strings.get('SwapAccounts')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final donorCard = _accountCard(
+                title: s.strings.get('SenderGroup'),
+                icon: Icons.upload_outlined,
+                child: _donorBody(),
+              );
+              final receiverCard = _accountCard(
+                title: s.strings.get('ReceiverGroup'),
+                icon: Icons.download_outlined,
+                child: _receiverBody(),
+              );
+              if (constraints.maxWidth < 860) {
+                return Column(
+                  children: [
+                    donorCard,
+                    const SizedBox(height: 16),
+                    receiverCard,
+                  ],
+                );
+              }
+              return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    s.strings.get('AppSubtitle'),
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 14,
-                    ),
+                  Expanded(child: donorCard),
+                  const SizedBox(width: 16),
+                  Expanded(child: receiverCard),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        value: s.saveCredentials,
+                        onChanged: s.busy
+                            ? null
+                            : (v) => s.updateField(
+                                () => s.saveCredentials = v ?? true,
+                              ),
+                      ),
+                      Text(s.strings.get('SaveCredentials')),
+                    ],
+                  ),
+                  OutlinedButton(
+                    onPressed: s.busy ? null : () => s.saveSettingsManually(),
+                    child: Text(s.strings.get('SaveSettings')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: s.busy ? null : widget.onContinue,
+                    icon: const Icon(Icons.folder_open_outlined, size: 18),
+                    label: Text(s.strings.get('ContinueWithFiles')),
+                  ),
+                  FilledButton.icon(
+                    onPressed: s.isDonorConnected && !s.busy
+                        ? widget.onContinue
+                        : null,
+                    icon: const Icon(Icons.arrow_forward, size: 18),
+                    label: Text(s.strings.get('ContinueButton')),
                   ),
                 ],
               ),
             ),
-            OutlinedButton.icon(
-              onPressed: s.busy ? null : () => s.swapAccounts(),
-              icon: const Icon(Icons.swap_horiz, size: 18),
-              label: Text(s.strings.get('SwapAccounts')),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final donorCard = _accountCard(
-              title: s.strings.get('SenderGroup'),
-              icon: Icons.upload_outlined,
-              child: _donorBody(),
-            );
-            final receiverCard = _accountCard(
-              title: s.strings.get('ReceiverGroup'),
-              icon: Icons.download_outlined,
-              child: _receiverBody(),
-            );
-            if (constraints.maxWidth < 860) {
-              return Column(
-                children: [donorCard, const SizedBox(height: 16), receiverCard],
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: donorCard),
-                const SizedBox(width: 16),
-                Expanded(child: receiverCard),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Checkbox(
-                      value: s.saveCredentials,
-                      onChanged: s.busy
-                          ? null
-                          : (v) => s.updateField(
-                              () => s.saveCredentials = v ?? true,
-                            ),
-                    ),
-                    Text(s.strings.get('SaveCredentials')),
-                  ],
-                ),
-                OutlinedButton(
-                  onPressed: s.busy ? null : () => s.saveSettingsManually(),
-                  child: Text(s.strings.get('SaveSettings')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: s.busy ? null : widget.onContinue,
-                  icon: const Icon(Icons.folder_open_outlined, size: 18),
-                  label: Text(s.strings.get('ContinueWithFiles')),
-                ),
-                FilledButton.icon(
-                  onPressed: s.isDonorConnected && !s.busy
-                      ? widget.onContinue
-                      : null,
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: Text(s.strings.get('ContinueButton')),
-                ),
-              ],
-            ),
           ),
-        ),
-        if (!s.isDonorConnected)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              s.strings.get('DonorHint'),
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -263,6 +302,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
           else ...[
             TextField(
               controller: _donorEmail,
+              autofillHints: const [
+                AutofillHints.email,
+                AutofillHints.username,
+              ],
+              textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: s.strings.get('ConnectEmail'),
               ),
@@ -272,6 +316,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: _donorPassword,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
               obscureText: true,
               decoration: InputDecoration(
                 labelText: s.strings.get('ConnectPassword'),
@@ -333,6 +379,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ),
           ],
         ),
+        if (!s.isDonorConnected) ...[
+          const SizedBox(height: 8),
+          Text(
+            s.strings.get('DonorHint'),
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
+          ),
+        ],
       ],
     );
   }
@@ -350,6 +403,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
         if (!s.isReceiverConnected) ...[
           TextField(
             controller: _receiverEmail,
+            autofillHints: const [AutofillHints.email, AutofillHints.username],
+            textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: s.strings.get('ConnectEmail'),
             ),
@@ -359,6 +414,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
           const SizedBox(height: 10),
           TextField(
             controller: _receiverPassword,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.done,
             obscureText: true,
             decoration: InputDecoration(
               labelText: s.strings.get('ConnectPassword'),

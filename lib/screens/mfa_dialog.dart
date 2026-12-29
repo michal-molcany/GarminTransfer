@@ -28,6 +28,7 @@ Future<String> showMfaCodeDialog(
           const SizedBox(height: 14),
           TextField(
             controller: controller,
+            autofillHints: const [AutofillHints.oneTimeCode],
             autofocus: true,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: enterCode),

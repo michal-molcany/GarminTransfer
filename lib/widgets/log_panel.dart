@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../state/app_state.dart';
 
 class LogPanel extends StatelessWidget {
-  const LogPanel({super.key, required this.state, this.height = 150});
+  const LogPanel({super.key, required this.state, this.height = 132});
   final AppState state;
   final double height;
 

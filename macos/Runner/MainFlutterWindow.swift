@@ -11,8 +11,8 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     self.title = "Garmin Training Transfer"
-    self.minSize = NSSize(width: 1000, height: 640)
-    self.setFrame(NSRect(x: 0, y: 0, width: 1180, height: 820), display: true)
+    self.minSize = NSSize(width: 1024, height: 680)
+    self.setFrame(NSRect(x: 0, y: 0, width: 1280, height: 880), display: true)
     self.center()
 
     super.awakeFromNib()
