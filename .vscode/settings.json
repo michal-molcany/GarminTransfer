@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "/Users/michal.molcany/source/GarminTransferFlutter/windows"
+    "cmake.sourceDirectory": "/Users/michal.molcany/source/GarminTransferFlutter/windows",
+    "cmake.ignoreCMakeListsMissing": true
 }
