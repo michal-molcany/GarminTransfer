@@ -1,8 +1,10 @@
-# Garmin Training Transfer (Flutter rewrite)
+# Garmin Training Transfer
 
-Cross-platform (macOS + Windows) rewrite of the original Windows/WPF
-`GarminTransfer` app, with a modern Material 3 UI. One Flutter codebase builds
-both desktop apps.
+Cross-platform app (macOS + Windows desktop, iOS + Android mobile) with a
+modern Material 3 UI. One Flutter codebase builds all of them. The mobile
+layout is tuned for iPhone 16 (393×852pt) and Pixel 6a (412×915dp) portrait:
+below 640dp wide, the workspace becomes a single scroll view with stacked
+item cards instead of the desktop table.
 
 ## Workflow
 
@@ -28,8 +30,7 @@ both desktop apps.
      or **re-uploaded to the donor account**.
    - A copyable log panel is always visible.
 
-Authentication notes are the same as the original app: the Personal API key is
-read-only, Connect login uses the Garmin mobile-app OAuth flow (unofficial
+Authentication notes: the Personal API key is read-only, Connect login uses the Garmin mobile-app OAuth flow (unofficial
 endpoints may change), and HTTP 429 means Garmin is rate-limiting sign-in.
 
 ## Build & run
@@ -38,15 +39,28 @@ Requires the Flutter SDK (stable) and, per platform:
 
 - macOS: Xcode (`flutter run -d macos`, `flutter build macos --release`)
 - Windows: Visual Studio with Desktop development with C++ (`flutter build windows --release`)
+- iOS: Xcode (`flutter run -d ios`, or a simulator from `flutter emulators`)
+- Android: Android SDK (`flutter run -d android` with a Pixel 6a over USB/Wi-Fi)
 
 ```sh
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d macos        # or: -d windows
+flutter run -d macos        # or: -d windows / -d ios / -d android
 flutter build macos --release
 flutter build windows --release   # on Windows
+flutter build apk --release --split-per-abi   # app-arm64-v8a-release.apk for Pixel 6a
+flutter build ios --simulator --debug         # unsigned simulator build
+flutter build ios --release                   # needs a signing team (DEVELOPMENT_TEAM)
 ```
+
+Notes for mobile: Android release builds are signed with the upload keystore
+in `android/` (`upload-keystore.jks` + `key.properties`, both gitignored —
+back them up together, losing them means you cannot update the app under the
+same identity; without them builds fall back to the debug key). An iOS device
+install needs an Apple team set in Xcode. On Android/iOS there is no writable-directory
+picker, so "Save to disk" saves each selected file through the system save
+dialog; loaded files come from the system document picker.
 
 ### Windows installer (MSI)
 
@@ -59,11 +73,8 @@ On Windows (Flutter + Visual Studio C++ workload):
 This runs `flutter build windows --release`, installs the WiX 6.0.2 .NET tool
 if needed, and produces `releases\GarminTrainingTransfer-<version>.msi` plus
 `GarminTrainingTransfer-latest.msi` (version from `pubspec.yaml`). The package
-(`installer/Package.wxs`) reuses the original app's `UpgradeCode`, so it
-upgrades the 1.x WPF installation in place, installs per-machine to
-Program Files, and creates Start Menu + Desktop shortcuts. Credentials are not
-migrated from the WPF app (different secure-storage location) — enter them
-once after upgrading. The `windows-installer` CI job builds the same MSI on
+(`installer/Package.wxs`) installs per-machine to Program Files and creates
+Start Menu + Desktop shortcuts. The `windows-installer` CI job builds the same MSI on
 every tag / manual workflow run and uploads it as a workflow artifact.
 
 GitHub Actions (`.github/workflows/build.yml`) builds an unsigned macOS app
@@ -76,11 +87,11 @@ with the App Sandbox) and notarize it.
 
 - `lib/models` — training items, settings
 - `lib/services` — Garmin Connect client (SSO + OAuth 1.0), Personal API client,
-  FIT parser/merger (preservation-first port of the original C# `FitMerger`),
+  FIT parser/merger (preservation-first),
   donor cache, credential store, ZIP helper
 - `lib/state` — app state / workflow logic (accounts, pair selection, transfers)
 - `lib/screens` — accounts screen, workspace (activities + merge pair), MFA dialog
-- `lib/l10n` — EN/CS/SK strings ported from the original `.resx` files
+- `lib/l10n` — EN/CS/SK strings
 
 ## Tests
 

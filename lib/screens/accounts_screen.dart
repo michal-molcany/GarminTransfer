@@ -113,31 +113,51 @@ class _AccountsScreenState extends State<AccountsScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Row(
-            children: [
-              Icon(Icons.sync_alt, color: scheme.primary, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.strings.get('AppSubtitle'),
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
+          // Phones: subtitle below the icon/swap row at full width — beside
+          // the Swap button it was squeezed into a narrow wrapping column.
+          if (MediaQuery.sizeOf(context).width < 640) ...[
+            Row(
+              children: [
+                Icon(Icons.sync_alt, color: scheme.primary, size: 28),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: s.busy ? null : () => s.swapAccounts(),
+                  icon: const Icon(Icons.swap_horiz, size: 18),
+                  label: Text(s.strings.get('SwapAccounts')),
                 ),
-              ),
-              OutlinedButton.icon(
-                onPressed: s.busy ? null : () => s.swapAccounts(),
-                icon: const Icon(Icons.swap_horiz, size: 18),
-                label: Text(s.strings.get('SwapAccounts')),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              s.strings.get('AppSubtitle'),
+              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14),
+            ),
+          ] else
+            Row(
+              children: [
+                Icon(Icons.sync_alt, color: scheme.primary, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.strings.get('AppSubtitle'),
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: s.busy ? null : () => s.swapAccounts(),
+                  icon: const Icon(Icons.swap_horiz, size: 18),
+                  label: Text(s.strings.get('SwapAccounts')),
+                ),
+              ],
+            ),
           const SizedBox(height: 18),
           // Widget-order traversal: Tab moves donor email -> donor password
           // -> connect button -> receiver email -> ... The default
@@ -274,12 +294,18 @@ class _AccountsScreenState extends State<AccountsScreen> {
       children: [
         if (!s.isDonorConnected) ...[
           SegmentedButton<bool>(
+            // Single-line labels + no checkmark: prevents mid-word wrapping
+            // of the longer CS/SK labels in narrow phone segments.
+            showSelectedIcon: false,
             segments: [
               ButtonSegment(
                 value: true,
                 label: Text(
                   s.strings.get('PersonalKeyShort'),
                   style: const TextStyle(fontSize: 12),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               ButtonSegment(
@@ -287,6 +313,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 label: Text(
                   s.strings.get('ConnectLoginShort'),
                   style: const TextStyle(fontSize: 12),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],

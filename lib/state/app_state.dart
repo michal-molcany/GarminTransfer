@@ -702,6 +702,47 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// File name + bytes for saving [item]: FIT bytes for activities (read
+  /// from the local file for disk items), JSON for workout definitions.
+  Future<({String fileName, Uint8List bytes})> _selectedFileContent(
+    TrainingItem item,
+  ) async {
+    if (item.isDisk) {
+      final path = item.localPath;
+      if (path != null) {
+        return (
+          fileName: p.basename(path),
+          bytes: await File(path).readAsBytes(),
+        );
+      }
+      if (item.diskBytes != null) {
+        return (fileName: item.name, bytes: item.diskBytes!);
+      }
+      return (fileName: '${item.id}.fit', bytes: Uint8List(0));
+    }
+    if (item.kind == TrainingKind.activity) {
+      return (
+        fileName: '${item.id}.fit',
+        bytes: await _itemBytes.load(donor, item),
+      );
+    }
+    final workout = await donor!.getWorkout(item.id);
+    return (
+      fileName: '${item.id}-workout.json',
+      bytes: Uint8List.fromList(utf8.encode(jsonEncode(workout))),
+    );
+  }
+
+  void _logSaved(TrainingItem item, String where) {
+    item.status = 'Done';
+    addLog(
+      strings.f(
+        item.kind == TrainingKind.activity ? 'SavedFile' : 'WorkoutJsonSaved',
+        [item.name, where],
+      ),
+    );
+  }
+
   /// Downloads selected Garmin activities / workout definitions to [directory].
   /// Disk items are reported as already on disk.
   Future<void> saveSelectedToDisk(String directory) => _run(() async {
@@ -716,19 +757,36 @@ class AppState extends ChangeNotifier {
           addLog(strings.f('SavedFile', [item.name, item.localPath ?? '']));
           continue;
         }
-        if (item.kind == TrainingKind.activity) {
-          final bytes = await _itemBytes.load(donor, item);
-          final path = p.join(directory, '${item.id}.fit');
-          await File(path).writeAsBytes(bytes, flush: true);
-          item.status = 'Done';
-          addLog(strings.f('SavedFile', [item.name, path]));
-        } else {
-          final workout = await donor!.getWorkout(item.id);
-          final path = p.join(directory, '${item.id}-workout.json');
-          await File(path).writeAsString(jsonEncode(workout), flush: true);
-          item.status = 'Done';
-          addLog(strings.f('WorkoutJsonSaved', [item.name, path]));
-        }
+        final content = await _selectedFileContent(item);
+        final path = p.join(directory, content.fileName);
+        await File(path).writeAsBytes(content.bytes, flush: true);
+        _logSaved(item, path);
+      } catch (e) {
+        item.status = 'Failed';
+        addLog('ERROR: ${item.name}: ${_errorText(e)}');
+      }
+      notifyListeners();
+    }
+  });
+
+  /// Mobile variant of [saveSelectedToDisk]: there is no writable directory
+  /// path on Android/iOS, so the caller saves each file via the system save
+  /// dialog ([saveOne] returns where it went, or null when cancelled — which
+  /// stops the loop). Disk items are exported as copies here.
+  Future<void> saveSelectedWithPicker(
+    Future<String?> Function(String fileName, Uint8List bytes) saveOne,
+  ) => _run(() async {
+    final selected = items.where((i) => i.isSelected).toList();
+    if (selected.isEmpty) {
+      addLog(strings.get('SelectAtLeastOne'));
+      return;
+    }
+    for (final item in selected) {
+      try {
+        final content = await _selectedFileContent(item);
+        final where = await saveOne(content.fileName, content.bytes);
+        if (where == null) break; // User cancelled the save dialog.
+        _logSaved(item, where);
       } catch (e) {
         item.status = 'Failed';
         addLog('ERROR: ${item.name}: ${_errorText(e)}');

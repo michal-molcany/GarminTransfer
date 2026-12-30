@@ -81,11 +81,42 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     s.mfaPrompt = _mfaPrompt;
     final scheme = Theme.of(context).colorScheme;
+    final phoneWidth = MediaQuery.sizeOf(context).width < 640;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
         elevation: 0,
+        // Phones: the language selector lives here as a compact globe menu
+        // instead of taking a row of the limited vertical space; desktop
+        // keeps the labelled dropdown next to the screen switcher.
+        actions: phoneWidth
+            ? [
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.language),
+                  enabled: !s.busy,
+                  onSelected: (code) => s.setLanguage(code),
+                  itemBuilder: (context) => AppStrings.languages
+                      .map(
+                        (code) => PopupMenuItem<String>(
+                          value: code,
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 32,
+                                child: code == s.language
+                                    ? const Icon(Icons.check, size: 18)
+                                    : null,
+                              ),
+                              Text(AppStrings.languageNames[code] ?? code),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ]
+            : null,
         title: Row(
           children: [
             Container(
@@ -123,13 +154,13 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Row(
-              children: [
-                SegmentedButton<int>(
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final segmented = SegmentedButton<int>(
                   segments: [
                     ButtonSegment(
                       value: 0,
@@ -137,20 +168,29 @@ class _AppShellState extends State<AppShell> {
                         Icons.manage_accounts_outlined,
                         size: 18,
                       ),
-                      label: Text(s.strings.get('ScreenAccounts')),
+                      label: Text(
+                        s.strings.get('ScreenAccounts'),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     ButtonSegment(
                       value: 1,
                       icon: const Icon(Icons.fitness_center_outlined, size: 18),
-                      label: Text(s.strings.get('ScreenWorkspace')),
+                      label: Text(
+                        s.strings.get('ScreenWorkspace'),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                   selected: {_screen},
                   onSelectionChanged: (v) => setState(() => _screen = v.first),
                   showSelectedIcon: false,
-                ),
-                const Spacer(),
-                DropdownButton<String>(
+                );
+                final languageDropdown = DropdownButton<String>(
                   value: s.language,
                   underline: const SizedBox.shrink(),
                   items: AppStrings.languages
@@ -166,26 +206,51 @@ class _AppShellState extends State<AppShell> {
                       : (v) {
                           if (v != null) s.setLanguage(v);
                         },
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _screen == 0
-                ? AccountsScreen(
-                    state: s,
-                    onContinue: () => setState(() => _screen = 1),
-                  )
-                : WorkspaceScreen(
-                    state: s,
-                    onBack: () => setState(() => _screen = 0),
+                );
+                // Phones (iPhone 16 / Pixel 6a ≈ 393-412dp wide): just the
+                // screen switcher — language is in the AppBar globe menu.
+                if (constraints.maxWidth < 640) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: segmented,
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Row(
+                    children: [segmented, const Spacer(), languageDropdown],
                   ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: LogPanel(state: s),
-          ),
-        ],
+                );
+              },
+            ),
+            Expanded(
+              child: _screen == 0
+                  ? AccountsScreen(
+                      state: s,
+                      onContinue: () => setState(() => _screen = 1),
+                    )
+                  : WorkspaceScreen(
+                      state: s,
+                      onBack: () => setState(() => _screen = 0),
+                    ),
+            ),
+            // Phones: a shorter log so the workspace list keeps the space.
+            Builder(
+              builder: (context) {
+                final phone = MediaQuery.sizeOf(context).width < 640;
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    phone ? 12 : 20,
+                    8,
+                    phone ? 12 : 20,
+                    16,
+                  ),
+                  child: LogPanel(state: s, height: phone ? 92 : 132),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
